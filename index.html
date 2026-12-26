@@ -1092,6 +1092,21 @@
         }
       }
 
+      const effectiveProfiles = (sbSession && sbSession.user && sbCloudProfiles.length)
+        ? sbCloudProfiles.map(p => {
+            const rMap = sbCloudRatings[p.user_id] || {};
+            const activeGames = state.games.filter(g => !(rMap[String(g.appid)] && rMap[String(g.appid)].excluded));
+            const sorted = [...activeGames].sort((a, b) => ((rMap[String(a.appid)]?.elo ?? 1200) - (rMap[String(b.appid)]?.elo ?? 1200)));
+            const denom = Math.max(1, sorted.length - 1);
+            const scores = {};
+            sorted.forEach((g, idx) => { scores[String(g.id)] = Math.round((idx / denom) * 100); });
+            return { id: p.user_id, name: p.display_name, source: "cloud", scores };
+          })
+        : voteState.profiles;
+      const effectiveResponses = (sbSession && sbSession.user && sbCloudProfiles.length)
+        ? sbCloudVotes
+        : voteState.responses;
+
       chipsEl.innerHTML = effectiveProfiles.length
         ? effectiveProfiles.map(p => `
             <span class="chip">
@@ -1107,20 +1122,6 @@
       if (effectiveProfiles.some(p => p.id === prevVoter)) selEl.value = prevVoter;
       const activeVoterId = (sbSession && sbSession.user) ? sbSession.user.id : (selEl.value || (effectiveProfiles[0] && effectiveProfiles[0].id) || "");
 
-      const effectiveProfiles = (sbSession && sbSession.user && sbCloudProfiles.length)
-        ? sbCloudProfiles.map(p => {
-            const rMap = sbCloudRatings[p.user_id] || {};
-            const activeGames = state.games.filter(g => !(rMap[String(g.appid)] && rMap[String(g.appid)].excluded));
-            const sorted = [...activeGames].sort((a, b) => ((rMap[String(a.appid)]?.elo ?? 1200) - (rMap[String(b.appid)]?.elo ?? 1200)));
-            const denom = Math.max(1, sorted.length - 1);
-            const scores = {};
-            sorted.forEach((g, idx) => { scores[String(g.id)] = Math.round((idx / denom) * 100); });
-            return { id: p.user_id, name: p.display_name, source: "cloud", scores };
-          })
-        : voteState.profiles;
-      const effectiveResponses = (sbSession && sbSession.user && sbCloudProfiles.length)
-        ? sbCloudVotes
-        : voteState.responses;
       if (!effectiveProfiles.length) {
         winnerBox.classList.add("hidden");
         tbody.innerHTML = `<tr><td colspan="8" class="small">Добавьте хотя бы один профиль участника, чтобы рассчитать коллективный рейтинг.</td></tr>`;
